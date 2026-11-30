@@ -118,7 +118,7 @@ def main():
         }
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
         archive = dist / ("maia3-uci-0.1.0-" + platform + ".zip")
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as out:
+        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6, strict_timestamps=False) as out:
             for path in sorted(stage.rglob("*")):
                 if path.is_file():
                     out.write(path, path.relative_to(stage).as_posix())
