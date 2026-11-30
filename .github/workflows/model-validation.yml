@@ -8,20 +8,16 @@ jobs:
     if: github.event.repository.private && github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
-    # Draft releases require push access. No checkout or repository scripts
-    # are executed in this job, and it never writes to releases.
-    permissions:
-      contents: write
     steps:
-      - name: Fetch exact model and fixtures from private draft
+      - name: Fetch exact model and fixtures from private release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          release_id="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == true and .tag_name == "ci-model-23m") | .id')"
-          [[ "$release_id" =~ ^[0-9]+$ ]] || { echo "Create one private draft release with tag ci-model-23m and attach both reference files."; exit 1; }
+          release_id="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false and .tag_name == "ci-model-23m") | .id')"
+          [[ "$release_id" =~ ^[0-9]+$ ]] || { echo "Expected one release with tag ci-model-23m in this private repository and both reference files."; exit 1; }
           mkdir -p ci-model
           for file in maia3-23m.onnx maia3-23m.json; do
             asset_id="$(gh api --paginate "repos/$GH_REPO/releases/$release_id/assets?per_page=100" --jq ".[] | select(.state == \"uploaded\" and .name == \"$file\") | .id")"
@@ -65,7 +61,8 @@ jobs:
           name: private-ci-model-23m
           path: ci-model
       - name: Install CPU runtime and test harness
-        run: python -m pip install --only-binary=:all: onnxruntime==1.32.0
+        run: |
+          python -m pip install --only-binary=:all: onnxruntime==1.32.0
       - name: Install chess test dependency
         run: python -m pip install chess==1.11.2
       - name: Build and test Rust
