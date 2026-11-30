@@ -1,0 +1,79 @@
+name: Stage reviewed distribution candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stage-distribution.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: maia3-stage-v0.1.0
+  cancel-in-progress: false
+jobs:
+  draft:
+    if: github.event.repository.private && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CANDIDATE_RUN: '46488868257'
+      ENGINE_COMMIT: e0e6ca0fb2b0242f2f82f32aaf7f0d142adda870
+    steps:
+      - name: Verify the exact successful candidate run
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = ekedal/maia3-uci
+          test "$(gh api "repos/$GH_REPO" --jq '.private')" = true
+          test "$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" --jq '.conclusion')" = success
+          test "$(gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" --jq '.head_sha')" = "$ENGINE_COMMIT"
+      - name: Stage immutable, verified candidate assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          for name in candidate-macos-aarch64 candidate-windows-x86_64 candidate-linux-x86_64 candidate-corresponding-source; do
+            gh run download "$CANDIDATE_RUN" --repo "$GH_REPO" --name "$name" --dir assets
+          done
+          cd assets
+          cat > SHA256SUMS.txt <<'EOF'
+          505592c31b82e08e8005f01e03be8357087be44355407f4fc15a69b644ef4605  maia3-uci-0.1.0-macos-aarch64.zip
+          b42e886773780dfe6c662a73b6a3b5c790137c822520169f73ad736c0aea4949  maia3-uci-0.1.0-windows-x86_64.zip
+          d295b7c65e1ba1afa56c025366a3f779537cfaa43f86aa2fffba8bdf45b24e9d  maia3-uci-0.1.0-linux-x86_64.zip
+          fc4055f752e2ce04528a48cdf78525c9459218931c59d64e11bf2008a77bbb33  maia3-uci-0.1.0-source.tar.gz
+          EOF
+          sha256sum -c SHA256SUMS.txt
+      - name: Create private draft only (never publish or overwrite)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0 --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "v0.1.0 already exists; refusing to overwrite it." >&2
+            exit 1
+          fi
+          test "$(gh api "repos/$GH_REPO" --jq '.private')" = true
+          cat > release-notes.md <<'EOF'
+          Standalone offline CPU Maia 3 UCI 0.1.0 distribution candidate.
+
+          Validated on macOS ARM64 (macOS 14+), Windows x64 and Linux x64.
+          Includes the exact 23M ONNX model, ONNX Runtime 1.32.0 and license notices.
+          Source archive includes the matching engine revision, vendored locked Rust dependencies,
+          original upstream Maia 3 reference code and checkpoint, and export/build scripts.
+
+          Engine and corresponding source: AGPL-3.0-only. See included third-party notices.
+          ONNX Runtime upstream source: https://github.com/microsoft/onnxruntime/tree/v1.32.0
+          ONNX Runtime build documentation: https://onnxruntime.ai/docs/build/
+
+          Private draft for release review. Do not publish until corresponding-source,
+          model redistribution and applicable distribution terms are confirmed.
+          No Python is required to run the standalone engine.
+          EOF
+          gh release create v0.1.0 --repo "$GH_REPO" --draft --target "$ENGINE_COMMIT" \
+            --title "Maia 3 UCI 0.1.0" --notes-file release-notes.md \
+            assets/maia3-uci-0.1.0-macos-aarch64.zip \
+            assets/maia3-uci-0.1.0-windows-x86_64.zip \
+            assets/maia3-uci-0.1.0-linux-x86_64.zip \
+            assets/maia3-uci-0.1.0-source.tar.gz assets/SHA256SUMS.txt
