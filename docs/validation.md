@@ -4,13 +4,15 @@
 
 | Test | macOS ARM64 | Windows x64 | Linux x64 |
 |---|---|---|---|
-| Rust unit tests and release build, pacing revision | Pass | Pass | Pass |
-| ONNX inference and 42 reference cases, baseline revision | Pass | Pass | Pass |
-| UCI smoke tests, baseline revision | Pass | Pass | Pass |
+| Rust unit tests and release build | Pass | Pass | Pass |
+| ONNX inference and 42 reference cases | Pass | Pass | Pass |
+| UCI smoke tests | Pass | Pass | Pass |
 
-[Build and unit tests, pacing revision ff01688](https://github.com/ekedal/maia3-uci/actions/runs/46425849655) · [Model validation, baseline revision 8b2b2c3](https://github.com/ekedal/maia3-uci/actions/runs/46418010865)
+Validated engine revision: `d085923e21d9b7935f17815993ed63914ea4593b`.
 
-The baseline inference workflow used the exact model exported on macOS, Python 3.12, CPU ONNX Runtime 1.32.0, and 36 legal-move cases plus terminal, infinite/stop, timing stop, low-clock and quit tests. The pacing changes do not modify the model or encoder, but a new full inference run is needed to validate the current source including timing changes.
+[Build and unit tests](https://github.com/ekedal/maia3-uci/actions/runs/46440458431) · [Cross-platform model validation](https://github.com/ekedal/maia3-uci/actions/runs/46440458407)
+
+The inference workflow used the exact validated FP32 model, Python 3.12 and CPU ONNX Runtime 1.32.0. It exercised 36 legal-move cases plus terminal positions, malformed-position recovery, infinite/stop, human timing, movetime, low-clock and quit tests. These are regression and interoperability smoke tests, not exhaustive UCI conformance.
 
 ## Original local evaluation (2026-11-30)
 

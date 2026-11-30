@@ -51,7 +51,10 @@ impl Model {
             "self_elo" => Tensor::from_array(([1usize], vec![elo]))?,
             "oppo_elo" => Tensor::from_array(([1usize], vec![oppo]))?
         ])?;
-        let (_, logits) = outputs["move_logits"].try_extract_tensor::<f32>()?;
+        let (_, logits) = outputs
+            .get("move_logits")
+            .context("missing move_logits output")?
+            .try_extract_tensor::<f32>()?;
         if logits.len() != 4352 || logits.iter().any(|value| !value.is_finite()) {
             bail!("invalid policy tensor");
         }
@@ -114,6 +117,10 @@ pub fn verify(model: &mut Model, path: &Path) -> Result<()> {
         }
         if fixture.legal_probabilities.iter().any(|value| !value.is_finite() || *value < 0.0) {
             bail!("invalid fixture");
+        }
+        let expected_sum: f64 = fixture.legal_probabilities.iter().sum();
+        if (expected_sum - 1.0).abs() > 1e-6 {
+            bail!("invalid fixture probability mass: {}", fixture.case);
         }
         let tvd = policy.iter().zip(fixture.legal_probabilities)
             .map(|(entry, expected)| (entry.2 - expected).abs())

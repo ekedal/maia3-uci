@@ -16,7 +16,7 @@ Human-like timing is a local heuristic, not Maia's learned ponder-time model. No
 
 ## Supported targets
 
-Source builds and actual model inference have been validated on macOS ARM64, Windows x64 and Linux x64 (Ubuntu 22.04). See [validation](docs/validation.md) for exact tested revisions and limitations.
+Source builds, unit tests, actual model inference and UCI smoke tests have been validated on macOS ARM64, Windows x64 and Linux x64 (Ubuntu 22.04). See [validation](docs/validation.md) for exact tested revisions and limitations.
 
 ## Build from source
 
@@ -88,6 +88,6 @@ The engine does not report centipawn evaluations, provide opening books or use e
 - [Maia 3 paper](https://arxiv.org/abs/2605.19091)
 - [Model provenance, export and verification](docs/model-setup.md)
 
-Engine source: [AGPL-3.0-only](LICENSE). The underlying Maia 3 model is a separate upstream work; its model card points to the upstream license. See [third-party information](THIRD_PARTY_NOTICES.md). No binary or model release is implied by this source repository.
+Engine source: [AGPL-3.0-only](LICENSE). The underlying Maia 3 model is a separate upstream work; its model card points to the upstream license. See [third-party information](THIRD_PARTY_NOTICES.md). Building from source requires the separately prepared model and CPU runtime described above.
 
-Contributions are welcome via issues and pull requests. Include the engine version, platform and a minimal UCI transcript when reporting a problem.
+Contributions are welcome via issues and pull requests. See [contributing](CONTRIBUTING.md) for development and reporting guidelines.
