@@ -1,6 +1,15 @@
 name: Cross-platform model validation
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'scripts/test_uci.py'
+      - 'scripts/ci_validate_model.py'
+      - '.github/workflows/model-validation.yml'
 permissions:
   contents: read
 jobs:

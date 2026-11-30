@@ -44,4 +44,4 @@ Median UCI latency 6.045–6.515 ms across pairings; maximum 17.404 ms. This sma
 
 ## CI
 
-The build workflow uses locked dependencies on the three native targets. The optional model-validation workflow currently runs only in a private repository with pre-staged, hash-checked model assets. Local full verification is documented in [model setup](model-setup.md). Signed packaging, complete distribution notices and full GUI/UCI interoperability are separate release gates.
+The build workflow uses locked dependencies on the three native targets. The model-validation workflow runs on changes to engine/test sources on private main, or by manual dispatch on private main, with pre-staged, hash-checked model assets. The private-only job guard prevents accessing those assets after a visibility change; local verification remains available. Local full verification is documented in [model setup](model-setup.md). Signed packaging, complete distribution notices and full GUI/UCI interoperability are separate release gates.
