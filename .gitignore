@@ -1,0 +1,14 @@
+/target/
+/.venv/
+/artifacts/
+*.onnx
+*.pt
+__pycache__/
+.DS_Store
+
+/upstream-maia3/
+*.dylib
+*.dll
+*.so
+*.so.*
+/matches-*/
