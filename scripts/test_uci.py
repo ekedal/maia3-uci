@@ -31,6 +31,9 @@ try:
             for m in moves:board.push_uci(m)
             send('position fen '+fen+(' moves '+' '.join(moves) if moves else ''));send('go');best(board)
     send('position fen 7k/6Q1/6K1/8/8/8/8/8 b - - 0 1');send('go');assert wait('bestmove ')=='bestmove 0000'
+    # Malformed position must not allow a move from the previous board.
+    send('position startpos moves e2e5');send('go');assert wait('bestmove ')=='bestmove 0000'
+    send('position startpos');send('go');best(chess.Board())
     send('ucinewgame');send('position startpos');send('go infinite');send('isready');wait('readyok');send('stop');best(chess.Board())
     send('setoption name HumanTiming value true');send('position startpos moves e2e4 e7e5 g1f3 b8c6');send('go wtime 60000 btime 60000');send('stop');board=chess.Board();[board.push_uci(m) for m in 'e2e4 e7e5 g1f3 b8c6'.split()];best(board)
     # Human timing should visibly delay a normal move, but respect movetime.
