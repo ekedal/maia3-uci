@@ -18,12 +18,35 @@ impl Clock{
         let get=|k:&str|v.iter().position(|x|*x==k).and_then(|i|v.get(i+1)).and_then(|x|x.parse::<u64>().ok());
         Self{remaining:get(if white{"wtime"}else{"btime"}),inc:get(if white{"winc"}else{"binc"}).unwrap_or(0),movetime:get("movetime"),infinite:v.contains(&"infinite")}
     }
-    fn delay(&self,human:bool,p:&[(usize,String,f64)],ply:u32,rng:&mut StdRng)->Duration{
+    // A local pacing heuristic, not Maia's learned ponder prediction.
+    // This changes when bestmove is emitted, never which move is selected.
+    fn delay(&self,human:bool,p:&[(usize,String,f64)],fullmove:u32,rng:&mut StdRng)->Duration{
         if !human||p.len()<=1||self.remaining.is_some_and(|r|r<=1500)||self.movetime.is_some_and(|r|r<=100){return Duration::ZERO;}
-        let maxp=p.iter().map(|x|x.2).fold(0.,f64::max);
-        let base=if ply<=5 {180.} else {350.+(1.-maxp)*1200.};
-        let mut ms=(base*rng.gen_range(0.65..1.5)) as u64;
-        if let Some(r)=self.remaining{ms=ms.min((r/35+self.inc/2).min(r.saturating_sub(500)));}
+        let (mut first,mut second)=(0.0_f64,0.0_f64);
+        for &(_,_,probability) in p {
+            if probability>first { second=first; first=probability; }
+            else if probability>second { second=probability; }
+        }
+        // A clear favourite tends to be played quickly. Several plausible
+        // choices lead to a longer pause, with no second engine search.
+        let uncertainty=(0.7*(1.0-first)+0.3*(1.0-(first-second))).clamp(0.0,1.0);
+        let time_scale=self.remaining.map_or(0.9,|r|{
+            let effective=r.saturating_add(self.inc.min(10_000)*20);
+            ((effective as f64/600_000.0).sqrt()).clamp(0.16,1.8)
+        });
+        let opening_factor=if fullmove<=5 {0.55} else {1.0};
+        let extra=if fullmove>5&&rng.gen_bool(0.08){1.5}else{1.0};
+        let mut ms=((650.0+4300.0*uncertainty)*time_scale*opening_factor*
+            rng.gen_range(0.55..1.6)*extra) as u64;
+        if let Some(r)=self.remaining{
+            // The increment is not credited until the move has been made.
+            // Cap its contribution as a fraction of the current clock.
+            // This also stays below the DeepVariations host watchdog.
+            let budget=r/35+(self.inc/2).min(r/50);
+            ms=ms.min(12_000).min(budget).min(r.saturating_sub(500));
+        }else{
+            ms=ms.min(5_500);
+        }
         if let Some(m)=self.movetime{ms=ms.min(m.saturating_sub(100));}
         Duration::from_millis(ms)
     }
@@ -32,16 +55,16 @@ enum Event{Input(String),Done(u64,Result<(String,Duration)>),Eof}
 struct Active{id:u64,start:Instant,infinite:bool,stopped:bool,result:Option<String>,due:Option<Instant>}
 fn emit(s:&str){println!("{s}");let _=io::stdout().flush();}
 fn worker(mut model:Model,rx:mpsc::Receiver<Job>,tx:Sender<Event>){
-    let mut rng=StdRng::from_entropy();let mut seed=0;
+    let mut rng=StdRng::from_entropy();let mut timing_rng=StdRng::from_entropy();let mut seed=0;
     for j in rx{
-        if j.cfg.seed!=seed{seed=j.cfg.seed;rng=if seed==0{StdRng::from_entropy()}else{StdRng::seed_from_u64(seed)};}
+        if j.cfg.seed!=seed{seed=j.cfg.seed;rng=if seed==0{StdRng::from_entropy()}else{StdRng::seed_from_u64(seed)};timing_rng=if seed==0{StdRng::from_entropy()}else{StdRng::seed_from_u64(seed^0x9e3779b97f4a7c15)};}
         let result=(||->Result<_>{
             if j.game.board.is_game_over(){return Ok(("0000".to_owned(),Duration::ZERO));}
             let p=model.policy(&j.game,j.cfg.elo,j.cfg.oppo,j.cfg.temp)?;
             if p.is_empty(){return Ok(("0000".to_owned(),Duration::ZERO));}
             let choice=if j.cfg.temp==0.{p.iter().max_by(|a,b|a.2.total_cmp(&b.2)).unwrap()}else{
                 let mut draw=rng.gen::<f64>();let mut selected=p.last().unwrap();for item in &p{draw-=item.2;if draw<0.{selected=item;break;}}selected};
-            let delay=j.clock.delay(j.cfg.human,&p,j.game.board.fullmoves().get(),&mut rng);
+            let delay=j.clock.delay(j.cfg.human,&p,j.game.board.fullmoves().get(),&mut timing_rng);
             Ok((choice.1.clone(),delay))})();
         if tx.send(Event::Done(j.id,result)).is_err(){break;}
     }
@@ -99,3 +122,46 @@ fn main()->Result<()> {
     if let Some(p)=manifest{model::verify(&mut model,&p)}else{run_uci(model)}
 }
 #[cfg(test)]mod tests{use super::*;#[test]fn options(){let mut c=Config::default();setoption("setoption name SelfElo value 600",&mut c).unwrap();assert_eq!(c.elo,600);assert_eq!(c.oppo,1000);assert!(setoption("setoption name Temperature value NaN",&mut c).is_err());}#[test]fn clock_safety(){let c=Clock::parse("go wtime 1000 btime 60000 winc 2000",true);let mut r=StdRng::seed_from_u64(1);assert_eq!(c.delay(true,&[(0,"a".into(),0.5),(1,"b".into(),0.5)],10,&mut r),Duration::ZERO);}}
+
+#[cfg(test)]
+mod human_timing_tests {
+    use super::*;
+    fn policy(a:f64,b:f64)->Vec<(usize,String,f64)>{vec![(0,"a".into(),a),(1,"b".into(),b)]}
+    fn delay(clock:&Clock,policy:&[(usize,String,f64)],fullmove:u32,seed:u64)->u64{
+        clock.delay(true,policy,fullmove,&mut StdRng::seed_from_u64(seed)).as_millis() as u64
+    }
+    #[test]
+    fn pace_varies_with_clock_and_policy(){
+        let rapid=Clock::parse("go wtime 600000 btime 600000 winc 5000",true);
+        let bullet=Clock::parse("go wtime 60000 btime 60000",true);
+        let uncertain=policy(0.5,0.5);
+        let obvious=policy(0.99,0.01);
+        for seed in 1..100 {
+            assert!(delay(&rapid,&uncertain,12,seed)>delay(&bullet,&uncertain,12,seed));
+            assert!(delay(&rapid,&uncertain,12,seed)>delay(&rapid,&obvious,12,seed));
+        }
+    }
+    #[test]
+    fn clock_and_movetime_are_hard_caps(){
+        let p=policy(0.5,0.5);
+        for r in [0_u64,100,1000,1500,1501,2000,10_000,60_000,600_000,3_600_000] {
+            for inc in [0_u64,2000,5000,600_000] {
+                let c=Clock{remaining:Some(r),inc,..Clock::default()};
+                for seed in 1..20 {
+                    let ms=delay(&c,&p,20,seed);
+                    assert!(ms<=r.saturating_sub(500));
+                    assert!(ms<=r/35+(inc/2).min(r/50));
+                    assert!(ms<=12_000);
+                    if r<=1500 {assert_eq!(ms,0);}
+                }
+            }
+        }
+        for m in [50_u64,100,500,2000,6000] {
+            let c=Clock{movetime:Some(m),..Clock::default()};
+            assert!(delay(&c,&p,20,42)<=m.saturating_sub(100));
+        }
+        let mut rng=StdRng::seed_from_u64(42);
+        assert_eq!(Clock::default().delay(false,&p,12,&mut rng),Duration::ZERO);
+        assert_eq!(Clock::default().delay(true,&p[..1],12,&mut rng),Duration::ZERO);
+    }
+}

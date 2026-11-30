@@ -33,8 +33,15 @@ try:
     send('position fen 7k/6Q1/6K1/8/8/8/8/8 b - - 0 1');send('go');assert wait('bestmove ')=='bestmove 0000'
     send('ucinewgame');send('position startpos');send('go infinite');send('isready');wait('readyok');send('stop');best(chess.Board())
     send('setoption name HumanTiming value true');send('position startpos moves e2e4 e7e5 g1f3 b8c6');send('go wtime 60000 btime 60000');send('stop');board=chess.Board();[board.push_uci(m) for m in 'e2e4 e7e5 g1f3 b8c6'.split()];best(board)
+    # Human timing should visibly delay a normal move, but respect movetime.
+    send('position startpos');start=time.monotonic();send('go movetime 2000');best(chess.Board())
+    elapsed=time.monotonic()-start
+    assert 0.15 <= elapsed < 4.0, elapsed
+    # A very short move budget must skip the artificial pause.
+    send('position startpos');start=time.monotonic();send('go movetime 80');best(chess.Board())
+    assert time.monotonic()-start < 1.5
     send('position startpos');send('go wtime 1000 btime 1000');best(chess.Board())
     send('quit');assert proc.wait(timeout=3)==0
-    print('PASS: 36 legal-move cases; terminal, infinite/stop, timing stop, low clock, quit')
+    print('PASS: 36 legal-move cases; terminal, infinite/stop, timing stop, human delay, movetime cap, low clock, quit')
 finally:
     if proc.poll() is None:proc.kill();proc.wait()
