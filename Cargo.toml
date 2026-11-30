@@ -3,6 +3,10 @@ name = "maia3-uci"
 version = "0.1.0"
 edition = "2021"
 license = "AGPL-3.0-only"
+description = "Standalone CPU UCI chess engine for the Maia 3 23M model"
+repository = "https://github.com/ekedal/maia3-uci"
+readme = "README.md"
+publish = false
 
 [dependencies]
 anyhow = "=1.0.98"

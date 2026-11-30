@@ -12,3 +12,12 @@ __pycache__/
 *.so
 *.so.*
 /matches-*/
+
+/ci-model/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.onnx.data

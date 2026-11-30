@@ -4,12 +4,20 @@
 import argparse
 import hashlib
 import json
+import subprocess
 import time
 from collections import deque
 from pathlib import Path
 
 UPSTREAM = '1e13597c42d4858b7cfd7cfdae01e297263364b2'
-REVISIONS = {'5m': 'b6559de', '23m': '51a0145'}
+REVISIONS = {
+    '5m': 'b6559de2398d7140b985f28fd2c19fb5e47ddabe',
+    '23m': '51a0145a8178046f7de23119160b136672deeb2b',
+}
+CHECKPOINT_HASHES = {
+    '5m': 'ba14208b2992d85502f5fb501934abf6aaaeb355e9f3fdf90e326911f562524f',
+    '23m': 'bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569',
+}
 
 
 def sha256(path):
@@ -19,7 +27,7 @@ def sha256(path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--model', choices=REVISIONS, default='5m')
+    p.add_argument('--model', choices=REVISIONS, default='23m')
     p.add_argument('--out', type=Path, default=Path('artifacts'))
     p.add_argument('--threads', type=int, default=2)
     args = p.parse_args()
@@ -30,17 +38,34 @@ def main():
     import onnx
     import onnxruntime as ort
     import torch
-    from huggingface_hub import HfApi, hf_hub_download
+    from huggingface_hub import hf_hub_download
+    import maia3
     from maia3.uci import parse_args
     from maia3.models import MAIA3Model
     from maia3.dataset import tokenize_board, get_historical_tokens, get_legal_moves_mask
     from maia3.utils import get_all_possible_moves
 
+    # Import from the pinned, clean upstream checkout (see README).
+    upstream = Path(maia3.__file__).resolve().parent.parent
+    commit = subprocess.check_output(
+        ['git', '-C', str(upstream), 'rev-parse', 'HEAD'], text=True
+    ).strip()
+    if commit != UPSTREAM:
+        raise RuntimeError(f'Expected upstream {UPSTREAM}, got {commit}')
+    dirty = subprocess.check_output(
+        ['git', '-C', str(upstream), 'status', '--porcelain', '--untracked-files=no'],
+        text=True,
+    ).strip()
+    if dirty:
+        raise RuntimeError('Upstream checkout contains tracked changes')
+
     torch.set_num_threads(args.threads)
     torch.backends.mha.set_fastpath_enabled(False)
     repo = f'UofTCSSLab/Maia3-{args.model.upper()}'
-    revision = HfApi().model_info(repo, revision=REVISIONS[args.model]).sha
+    revision = REVISIONS[args.model]
     checkpoint = Path(hf_hub_download(repo_id=repo, filename=f'maia3-{args.model}.pt', revision=revision))
+    if sha256(checkpoint) != CHECKPOINT_HASHES[args.model]:
+        raise RuntimeError('Checkpoint SHA-256 mismatch')
     cfg = parse_args(['--model', args.model, '--checkpoint-path', str(checkpoint), '--device', 'cpu', '--no-use-amp', '--use-uci-history'])
     model = MAIA3Model(cfg)
     raw = torch.load(checkpoint, map_location='cpu', weights_only=True)
@@ -79,6 +104,8 @@ def main():
         ('promotion-black', '7k/8/8/8/8/8/p7/7K b - - 0 1', []),
     ]
     example, _ = inputs(chess.STARTING_FEN, [], 1000, 1000)
+    if tuple(example[0].shape) != (1, 64, 97):
+        raise RuntimeError(f'Unexpected model input shape: {example[0].shape}')
     names = ['tokens', 'self_elo', 'oppo_elo']
     outputs = ['move_logits', 'value_logits', 'ponder']
     # ONNX opset 18 has no native RMSNorm operator in the legacy exporter.
