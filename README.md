@@ -22,7 +22,7 @@ Source builds, unit tests, actual model inference and UCI smoke tests have been 
 
 ## Downloads
 
-The latest published release is [v0.1.0](https://github.com/ekedal/maia3-uci/releases/tag/v0.1.0). It provides standalone Windows x64, Linux x64 and macOS ARM64 (macOS 14+) packages, including the model, ONNX Runtime and applicable notices. The [matching source archive](https://github.com/ekedal/maia3-uci/releases/download/v0.1.0/maia3-uci-0.1.0-source.tar.gz) and [SHA-256 checksums](https://github.com/ekedal/maia3-uci/releases/download/v0.1.0/SHA256SUMS.txt) are available alongside the binaries. Verify downloads before use. The development branch may contain changes not yet included in a published release.
+The latest published release is [v0.1.1](https://github.com/ekedal/maia3-uci/releases/tag/v0.1.1). It provides standalone Windows x64, Linux x64 and macOS ARM64 (macOS 14+) packages, including the model, ONNX Runtime and applicable notices. The [matching source archive](https://github.com/ekedal/maia3-uci/releases/download/v0.1.1/maia3-uci-0.1.1-source.tar.gz) and [SHA-256 checksums](https://github.com/ekedal/maia3-uci/releases/download/v0.1.1/SHA256SUMS.txt) are available alongside the binaries. Verify downloads before use. The development branch may contain changes not yet included in a published release.
 
 ## Build from source
 

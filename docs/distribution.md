@@ -2,7 +2,7 @@
 
 ## Published packages
 
-The [v0.1.0 release](https://github.com/ekedal/maia3-uci/releases/tag/v0.1.0)
+The [v0.1.1 release](https://github.com/ekedal/maia3-uci/releases/tag/v0.1.1)
 contains standalone CPU packages for macOS ARM64 (macOS 14+), Windows x64 and
 Linux x64. Each includes the 23M ONNX model, ONNX Runtime 1.32.0 and notices.
 The matching source archive includes the engine revision, vendored locked Rust

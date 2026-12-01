@@ -26,23 +26,23 @@ jobs:
             executable: maia3-uci
             platform: macos-aarch64
             runtime: libonnxruntime.1.32.0.dylib
-            archive_sha: 505592c31b82e08e8005f01e03be8357087be44355407f4fc15a69b644ef4605
+            archive_sha: 463afd3c9d940d6278cd5d5b655ee8b7488b51c26c0280bd73351f687200f58d
           - os: windows-2022
             target: x86_64-pc-windows-msvc
             executable: maia3-uci.exe
             platform: windows-x86_64
             runtime: onnxruntime.dll
-            archive_sha: b42e886773780dfe6c662a73b6a3b5c790137c822520169f73ad736c0aea4949
+            archive_sha: 239bb9080a4412e518ab31290daa14dcd68aa3782cd3e37345bff267d66796d0
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             executable: maia3-uci
             platform: linux-x86_64
             runtime: libonnxruntime.so.1.32.0
-            archive_sha: d295b7c65e1ba1afa56c025366a3f779537cfaa43f86aa2fffba8bdf45b24e9d
+            archive_sha: b856b1d32acb8d90a3a6a9f224c21816849a75631320cedc21b3d5f7b4428633
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.revision == 'release' && 'e0e6ca0fb2b0242f2f82f32aaf7f0d142adda870' || github.sha }}
+          ref: ${{ matrix.revision == 'release' && 'b6d2b3599a0daa0caaedef563d5c3206de536c72' || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -54,8 +54,8 @@ jobs:
           ARCHIVE_SHA: ${{ matrix.archive_sha }}
         run: |
           set -euo pipefail
-          archive="maia3-uci-0.1.0-${PACKAGE_PLATFORM}.zip"
-          curl -fL --retry 3 "https://github.com/ekedal/maia3-uci/releases/download/v0.1.0/$archive" -o "$archive"
+          archive="maia3-uci-0.1.1-${PACKAGE_PLATFORM}.zip"
+          curl -fL --retry 3 "https://github.com/ekedal/maia3-uci/releases/download/v0.1.1/$archive" -o "$archive"
           python - "$archive" <<'PY'
           import hashlib, os, pathlib, sys, zipfile
           archive = pathlib.Path(sys.argv[1])

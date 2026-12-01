@@ -1,10 +1,6 @@
-name: Build and verify 0.1.1 release packages
+name: Build and verify release packages
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/release-packages.yml'
 permissions:
   contents: read
 concurrency:
@@ -23,8 +19,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fL --retry 3 https://github.com/ekedal/maia3-uci/releases/download/v0.1.0/maia3-uci-0.1.0-linux-x86_64.zip -o model.zip
-          echo 'd295b7c65e1ba1afa56c025366a3f779537cfaa43f86aa2fffba8bdf45b24e9d  model.zip' | sha256sum -c -
+          curl -fL --retry 3 https://github.com/ekedal/maia3-uci/releases/download/v0.1.1/maia3-uci-0.1.1-linux-x86_64.zip -o model.zip
+          echo 'b856b1d32acb8d90a3a6a9f224c21816849a75631320cedc21b3d5f7b4428633  model.zip' | sha256sum -c -
           unzip -j model.zip maia3-23m.onnx -d published-model
           echo 'b04078c1bc28e473cf9fa5c676b0701764b1af6f0f3b243109800dcb6b22c725  published-model/maia3-23m.onnx' | sha256sum -c -
       - name: Install pinned reference implementation
