@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Jan Roger Ekedal
 # SPDX-License-Identifier: AGPL-3.0-only
 """Offline rating-ladder matches through the actual Maia 3 Rust UCI executable."""
 import argparse

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Jan Roger Ekedal
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Build a private, testable distribution candidate from the validated runtime."""
+"""Build and test a standalone release package from the validated runtime."""
 import hashlib
 import importlib.metadata
 import json
@@ -10,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import zipfile
 
 import onnxruntime
@@ -61,6 +63,7 @@ def copy_notices(stage):
 
 
 def main():
+    version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
     platform = os.environ["PACKAGE_PLATFORM"]
     exe, runtime = PLATFORMS[platform]
     assert onnxruntime.__version__ == RUNTIME
@@ -109,7 +112,7 @@ def main():
                 subprocess.run(["otool", "-L", str(binary)], check=True)
                 subprocess.run(["otool", "-l", str(binary)], check=True)
         manifest = {
-            "schema": 1, "version": "0.1.0", "engineCommit": revision,
+            "schema": 1, "version": version, "engineCommit": revision,
             "platform": platform, "runtimeVersion": RUNTIME,
             "wheel": wheel.name, "wheelSha256": sha256(wheel),
             "executable": exe, "runtime": runtime, "model": model.name,
@@ -117,7 +120,7 @@ def main():
                       for p in sorted(stage.rglob("*")) if p.is_file()},
         }
         (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        archive = dist / ("maia3-uci-0.1.0-" + platform + ".zip")
+        archive = dist / (f"maia3-uci-{version}-{platform}.zip")
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=6, strict_timestamps=False) as out:
             for path in sorted(stage.rglob("*")):
                 if path.is_file():

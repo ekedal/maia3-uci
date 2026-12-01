@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Jan Roger Ekedal
 # SPDX-License-Identifier: AGPL-3.0-only
 """Exercise the actual UCI process with the validated model."""
 import argparse
@@ -69,6 +70,7 @@ class Engine:
 
 def exercise(engine):
     engine.send("uci")
+    assert engine.wait("id author ") == "id author Jan Roger Ekedal (Maia 3 model by CSSLab)"
     engine.wait("uciok")
     engine.send("isready")
     engine.wait("readyok")

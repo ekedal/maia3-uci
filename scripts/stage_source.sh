@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
+# Copyright (C) 2026 Jan Roger Ekedal
 # SPDX-License-Identifier: AGPL-3.0-only
-# Private candidate only. Review corresponding-source completeness before redistribution.
+# Stage the matching source archive from a clean release commit.
 set -euo pipefail
 root="$(pwd)"
+version="$(awk -F '"' '/^version = / {print $2; exit}' Cargo.toml)"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid package version" >&2; exit 1; }
+[[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Use a clean release commit" >&2; exit 1; }
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/source" "$root/dist"
@@ -20,6 +24,7 @@ echo 'bce6cd1af5f0399ac7eed33fabb7a6a2ef6193662c2740f262bf93af7bfb3569  upstream
 # Runtime is an unmodified MIT distribution; preserve the wheel notices and
 # review the matching upstream source/build instructions before publication.
 git -C "$root" rev-parse HEAD > ENGINE_COMMIT
-tar -czf "$root/dist/maia3-uci-0.1.0-source.tar.gz" .
+archive="maia3-uci-${version}-source.tar.gz"
+tar -czf "$root/dist/$archive" .
 cd "$root/dist"
-sha256sum maia3-uci-0.1.0-source.tar.gz > maia3-uci-0.1.0-source.tar.gz.sha256
+sha256sum "$archive" > "$archive.sha256"

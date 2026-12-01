@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Jan Roger Ekedal
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Standard chess move validation and Maia 3 history/policy encoding.
 

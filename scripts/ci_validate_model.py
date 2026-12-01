@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Jan Roger Ekedal
 # SPDX-License-Identifier: AGPL-3.0-only
 """Run the Rust executable against the exact validated model in CI."""
 import os

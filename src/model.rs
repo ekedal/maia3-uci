@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Jan Roger Ekedal
 // SPDX-License-Identifier: AGPL-3.0-only
 //! Model loading, legal policy normalization and reference verification.
 

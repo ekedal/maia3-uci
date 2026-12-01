@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Jan Roger Ekedal
 # SPDX-License-Identifier: AGPL-3.0-only
 """Development-only exporter and reference parity gate for CSSLab Maia3."""
 import argparse

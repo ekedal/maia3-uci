@@ -1,3 +1,4 @@
+// Copyright (C) 2026 Jan Roger Ekedal
 // SPDX-License-Identifier: AGPL-3.0-only
 mod model;
 mod position;
@@ -161,7 +162,7 @@ fn setoption(line: &str, cfg: &mut Config) -> Result<()> {
 
 fn identify() {
     emit(concat!("id name Maia 3 23M UCI ", env!("CARGO_PKG_VERSION")));
-    emit("id author CSSLab / Maia 3 UCI contributors");
+    emit("id author Jan Roger Ekedal (Maia 3 model by CSSLab)");
     emit("option name Elo type spin default 1000 min 600 max 2600");
     emit("option name SelfElo type spin default 1000 min 600 max 2600");
     emit("option name OppoElo type spin default 1000 min 600 max 2600");
