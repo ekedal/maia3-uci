@@ -8,9 +8,9 @@
 | ONNX inference and 42 reference cases | Pass | Pass | Pass |
 | UCI smoke tests | Pass | Pass | Pass |
 
-Validated engine revision: `d085923e21d9b7935f17815993ed63914ea4593b`.
+Original full-model validation revision: `d085923e21d9b7935f17815993ed63914ea4593b`.
 
-[Build and unit tests](https://github.com/ekedal/maia3-uci/actions/runs/46440458431) · [Cross-platform model validation](https://github.com/ekedal/maia3-uci/actions/runs/46440458407)
+The published [v0.1.0](https://github.com/ekedal/maia3-uci/releases/tag/v0.1.0) targets `e0e6ca0fb2b0242f2f82f32aaf7f0d142adda870`. Between these revisions, the model code added error handling for a missing `move_logits` output and verification of reference probability mass; the move-selection algorithm was unchanged. The final distribution build was reported to pass native Rust builds, unit tests, 42-fixture inference verification and staged UCI smoke tests on all three platforms before publication. The original CI logs are no longer available; these are historical project test records, not independently accessible public CI evidence. See the [revision comparison](https://github.com/ekedal/maia3-uci/compare/d085923e21d9b7935f17815993ed63914ea4593b...v0.1.0).
 
 The inference workflow used the exact validated FP32 model, Python 3.12 and CPU ONNX Runtime 1.32.0. It exercised 36 legal-move cases plus terminal positions, malformed-position recovery, infinite/stop, human timing, movetime, low-clock and quit tests. These are regression and interoperability smoke tests, not exhaustive UCI conformance.
 

@@ -5,11 +5,13 @@ Maia 3 UCI is an independent Rust implementation. The original Maia 3 research, 
 | Component | License information | Source |
 |---|---|---|
 | Maia 3 reference implementation | AGPL-3.0 | [Pinned upstream source and license](https://github.com/CSSLab/maia3/tree/1e13597c42d4858b7cfd7cfdae01e297263364b2) |
-| Maia3-23M model | Model card refers to upstream licensing | [Pinned model card and checkpoint](https://huggingface.co/UofTCSSLab/Maia3-23M/tree/51a0145a8178046f7de23119160b136672deeb2b) |
+| Maia3-23M model weights (checkpoint and ONNX export) | AGPL-3.0 (upstream repository license referenced by the model card for code and weights) | [Pinned model card and checkpoint](https://huggingface.co/UofTCSSLab/Maia3-23M/tree/51a0145a8178046f7de23119160b136672deeb2b) |
 | shakmaty 0.29.4 | GPL-3.0-or-later | [Source](https://github.com/niklasf/shakmaty) |
 | ort / ort-sys 2.0.0-rc.10 | MIT OR Apache-2.0 | [Source](https://github.com/pykeio/ort) |
 | ONNX Runtime 1.32.0 | MIT (runtime project; additional third-party notices apply) | [Source](https://github.com/microsoft/onnxruntime) |
 
 See [Cargo.lock](Cargo.lock) for the complete locked Rust dependency graph. The Python tools are development/test dependencies only.
 
-This document records principal components and provenance; it is not a complete redistribution notice bundle. Any binary distribution must include the applicable dependency licenses and notices and provide the complete corresponding source as required by the applicable licenses. Model and runtime packaging must preserve their relevant terms. No affiliation with or endorsement by upstream authors is implied.
+The project applies the pinned upstream AGPL-3.0 license to the Maia3-23M weights and ONNX export; the model card refers to the upstream repository for code and weights licensing. The paper's separate CC BY 4.0 notice is not a weights license. Upstream copyright and attribution remain with their respective authors.
+
+This overview is accompanied by the dependency license and notice files in each standalone package. The [v0.1.0 release](https://github.com/ekedal/maia3-uci/releases/tag/v0.1.0) provides matching engine source, locked vendored Rust dependencies, the pinned upstream reference implementation, original checkpoint, build/export scripts and SHA-256 checksums. The ONNX Runtime distribution retains its wheel notices; its [matching upstream source](https://github.com/microsoft/onnxruntime/tree/v1.32.0) and [build instructions](https://onnxruntime.ai/docs/build/) are available separately. Redistributors must preserve applicable notices and meet the relevant source and license obligations. No affiliation with or endorsement by upstream authors is implied.

@@ -2,7 +2,7 @@
 
 ## Validated model
 
-The supported runtime artifact is the FP32 23M export (ONNX opset 18).
+The supported runtime artifact is the FP32 23M export (ONNX opset 18). The project treats the weights and export as AGPL-3.0 under the pinned upstream license referenced by the model card; see [third-party notices](../THIRD_PARTY_NOTICES.md). The exact validated ONNX model is included in the [published v0.1.0 packages](https://github.com/ekedal/maia3-uci/releases/tag/v0.1.0).
 
 | Item | Value |
 |---|---|
