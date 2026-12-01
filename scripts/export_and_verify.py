@@ -5,6 +5,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import time
 from collections import deque
@@ -31,7 +32,10 @@ def main():
     p.add_argument('--model', choices=REVISIONS, default='23m')
     p.add_argument('--out', type=Path, default=Path('artifacts'))
     p.add_argument('--threads', type=int, default=2)
+    p.add_argument('--verify-existing', type=Path, help='Validate the exact published 23M ONNX instead of exporting again')
     args = p.parse_args()
+    if args.verify_existing and args.model != '23m':
+        p.error('--verify-existing supports only the pinned 23M artifact')
     if args.threads < 1:
         p.error('--threads must be positive')
     import chess
@@ -119,13 +123,21 @@ def main():
         y = x * torch.rsqrt(x.square().mean(dim=dims, keepdim=True) + eps)
         return y if self.weight is None else y * self.weight
 
-    torch.nn.RMSNorm.forward = exportable_rms_forward
-    try:
-        with torch.no_grad():
-            torch.onnx.export(model, example, str(temp_path), input_names=names, output_names=outputs,
-                              opset_version=18, dynamo=False, do_constant_folding=True)
-    finally:
-        torch.nn.RMSNorm.forward = original_rms_forward
+    if args.verify_existing:
+        original = args.verify_existing.resolve(strict=True)
+        if sha256(original) != 'b04078c1bc28e473cf9fa5c676b0701764b1af6f0f3b243109800dcb6b22c725' or original.stat().st_size != 92044736:
+            raise RuntimeError('Published model SHA-256 or size mismatch')
+        if original == path.resolve() or original == temp_path.resolve():
+            raise RuntimeError('Use a separate output directory for verification')
+        shutil.copyfile(original, temp_path)
+    else:
+        torch.nn.RMSNorm.forward = exportable_rms_forward
+        try:
+            with torch.no_grad():
+                torch.onnx.export(model, example, str(temp_path), input_names=names, output_names=outputs,
+                                  opset_version=18, dynamo=False, do_constant_folding=True)
+        finally:
+            torch.nn.RMSNorm.forward = original_rms_forward
     onnx.checker.check_model(str(temp_path))
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = args.threads

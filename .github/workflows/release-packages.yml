@@ -1,0 +1,149 @@
+name: Build and verify 0.1.1 release packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/release-packages.yml'
+permissions:
+  contents: read
+concurrency:
+  group: release-packages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  reference:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Download exact released model
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 https://github.com/ekedal/maia3-uci/releases/download/v0.1.0/maia3-uci-0.1.0-linux-x86_64.zip -o model.zip
+          echo 'd295b7c65e1ba1afa56c025366a3f779537cfaa43f86aa2fffba8bdf45b24e9d  model.zip' | sha256sum -c -
+          unzip -j model.zip maia3-23m.onnx -d published-model
+          echo 'b04078c1bc28e473cf9fa5c676b0701764b1af6f0f3b243109800dcb6b22c725  published-model/maia3-23m.onnx' | sha256sum -c -
+      - name: Install pinned reference implementation
+        run: |
+          git clone https://github.com/CSSLab/maia3.git upstream-maia3
+          git -C upstream-maia3 checkout --detach 1e13597c42d4858b7cfd7cfdae01e297263364b2
+          python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install onnx==1.23.2 onnxruntime==1.32.0 chess==1.11.2 numpy huggingface-hub
+          python -m pip install --no-deps -e ./upstream-maia3
+      - name: Independent reference parity on the published ONNX
+        run: python scripts/export_and_verify.py --model 23m --verify-existing published-model/maia3-23m.onnx --out ci-model
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-model-and-reference
+          path: ci-model/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  package:
+    needs: reference
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            executable: maia3-uci
+            platform: macos-aarch64
+          - os: windows-2022
+            target: x86_64-pc-windows-msvc
+            executable: maia3-uci.exe
+            platform: windows-x86_64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            executable: maia3-uci
+            platform: linux-x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-model-and-reference
+          path: ci-model
+      - name: Install CPU runtime and test tools
+        run: |
+          python -m pip download --no-deps --only-binary=:all: --dest runtime-wheel onnxruntime==1.32.0
+          python -m pip install --only-binary=:all: --find-links runtime-wheel onnxruntime==1.32.0
+          python -m pip install chess==1.11.2
+      - name: Build and test Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup target add --toolchain stable ${{ matrix.target }}
+          cargo +stable test --locked --target ${{ matrix.target }}
+          cargo +stable build --release --locked --target ${{ matrix.target }}
+      - name: Verify native inference
+        env:
+          ENGINE: target/${{ matrix.target }}/release/${{ matrix.executable }}
+        run: python scripts/ci_validate_model.py
+      - name: Collect and audit licenses
+        run: |
+          cargo vendor --locked vendor
+          python -m unittest discover -s scripts -p test_rust_notices.py
+          python scripts/rust_notices.py
+      - name: Package and test the standalone engine
+        env:
+          ENGINE: target/${{ matrix.target }}/release/${{ matrix.executable }}
+          PACKAGE_PLATFORM: ${{ matrix.platform }}
+        run: python scripts/package_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.platform }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  source:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Stage corresponding source
+        run: bash scripts/stage_source.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-source
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+  verify-assets:
+    needs: [package, source]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: assets
+          merge-multiple: true
+      - name: Verify release archives, manifests and license
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/verify_release_assets.py assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-release-assets
+          path: |
+            assets/*.zip
+            assets/*.tar.gz
+            assets/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

@@ -11,6 +11,8 @@ build/export scripts. Verify the published SHA-256 checksums before use.
 
 ## Building future releases
 
+The [release packaging workflow](https://github.com/ekedal/maia3-uci/actions/workflows/release-packages.yml) regenerates independent reference fixtures against the exact published ONNX, validates native packages on all three platforms, audits dependency licenses and stages the matching source archive. Its final artifact contains the four verified archives and SHA256SUMS.txt. Review the successful run before manually creating a new release; the workflow never publishes or modifies a release.
+
 Follow [model setup](model-setup.md) to generate the reference fixtures and
 verify the exact model hash. Copy the verified ONNX file and its reference JSON
 to `ci-model/`. Use Python 3.12 on the build machine, download the matching
