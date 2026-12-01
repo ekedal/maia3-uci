@@ -1,4 +1,4 @@
-name: Cross-platform model validation
+name: Public model and UCI smoke tests
 on:
   workflow_dispatch:
   push:
@@ -8,79 +8,84 @@ on:
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'scripts/test_uci.py'
-      - 'scripts/ci_validate_model.py'
       - '.github/workflows/model-validation.yml'
 permissions:
   contents: read
 jobs:
-  stage-model:
-    if: github.event.repository.private && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
-    steps:
-      - name: Fetch exact model and fixtures from private release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          release_id="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft == false and .tag_name == "ci-model-23m") | .id')"
-          [[ "$release_id" =~ ^[0-9]+$ ]] || { echo "Expected one release with tag ci-model-23m in this private repository and both reference files."; exit 1; }
-          mkdir -p ci-model
-          for file in maia3-23m.onnx maia3-23m.json; do
-            asset_id="$(gh api --paginate "repos/$GH_REPO/releases/$release_id/assets?per_page=100" --jq ".[] | select(.state == \"uploaded\" and .name == \"$file\") | .id")"
-            [[ "$asset_id" =~ ^[0-9]+$ ]] || { echo "Missing or ambiguous asset: $file"; exit 1; }
-            gh api "repos/$GH_REPO/releases/assets/$asset_id" -H 'Accept: application/octet-stream' > "ci-model/$file"
-          done
-          echo 'b04078c1bc28e473cf9fa5c676b0701764b1af6f0f3b243109800dcb6b22c725  ci-model/maia3-23m.onnx' | sha256sum -c -
-          python3 -c 'import json; m=json.load(open("ci-model/maia3-23m.json")); assert m["onnx_sha256"]=="b04078c1bc28e473cf9fa5c676b0701764b1af6f0f3b243109800dcb6b22c725"; assert m["model_revision"]=="51a0145a8178046f7de23119160b136672deeb2b"; assert len(m["fixtures"])==42'
-      - uses: actions/upload-artifact@v4
-        with:
-          name: private-ci-model-23m
-          path: ci-model/
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
   validate:
-    needs: stage-model
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
+        revision: [release, development]
+        os: [macos-15, windows-2022, ubuntu-22.04]
         include:
           - os: macos-15
             target: aarch64-apple-darwin
             executable: maia3-uci
+            platform: macos-aarch64
+            runtime: libonnxruntime.1.32.0.dylib
+            archive_sha: 505592c31b82e08e8005f01e03be8357087be44355407f4fc15a69b644ef4605
           - os: windows-2022
             target: x86_64-pc-windows-msvc
             executable: maia3-uci.exe
+            platform: windows-x86_64
+            runtime: onnxruntime.dll
+            archive_sha: b42e886773780dfe6c662a73b6a3b5c790137c822520169f73ad736c0aea4949
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
             executable: maia3-uci
+            platform: linux-x86_64
+            runtime: libonnxruntime.so.1.32.0
+            archive_sha: d295b7c65e1ba1afa56c025366a3f779537cfaa43f86aa2fffba8bdf45b24e9d
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision == 'release' && 'e0e6ca0fb2b0242f2f82f32aaf7f0d142adda870' || github.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           architecture: ${{ runner.arch == 'ARM64' && 'arm64' || 'x64' }}
-      - uses: actions/download-artifact@v4
-        with:
-          name: private-ci-model-23m
-          path: ci-model
-      - name: Install CPU runtime and test harness
+      - name: Download and verify published model and runtime
+        shell: bash
+        env:
+          PACKAGE_PLATFORM: ${{ matrix.platform }}
+          ARCHIVE_SHA: ${{ matrix.archive_sha }}
         run: |
-          python -m pip install --only-binary=:all: onnxruntime==1.32.0
-      - name: Install chess test dependency
-        run: python -m pip install chess==1.11.2
+          set -euo pipefail
+          archive="maia3-uci-0.1.0-${PACKAGE_PLATFORM}.zip"
+          curl -fL --retry 3 "https://github.com/ekedal/maia3-uci/releases/download/v0.1.0/$archive" -o "$archive"
+          python - "$archive" <<'PY'
+          import hashlib, os, pathlib, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          with archive.open("rb") as f:
+              assert hashlib.file_digest(f, "sha256").hexdigest() == os.environ["ARCHIVE_SHA"]
+          with zipfile.ZipFile(archive) as z:
+              z.extractall("ci-model")
+          with pathlib.Path("ci-model/maia3-23m.onnx").open("rb") as f:
+              assert hashlib.file_digest(f, "sha256").hexdigest() == "b04078c1bc28e473cf9fa5c676b0701764b1af6f0f3b243109800dcb6b22c725"
+          PY
       - name: Build and test Rust
         run: |
           rustup toolchain install stable --profile minimal
           rustup target add --toolchain stable ${{ matrix.target }}
           cargo +stable test --locked --target ${{ matrix.target }}
           cargo +stable build --release --locked --target ${{ matrix.target }}
-      - name: Verify actual inference and UCI
+      - name: Install UCI test dependency
+        run: python -m pip install chess==1.11.2
+      - name: Exercise exact released model and runtime
+        shell: bash
         env:
           ENGINE: target/${{ matrix.target }}/release/${{ matrix.executable }}
-        run: python scripts/ci_validate_model.py
+          RUNTIME: ${{ matrix.runtime }}
+        run: |
+          python - <<'PY'
+          import os, pathlib, subprocess, sys
+          root = pathlib.Path.cwd()
+          env = dict(os.environ, ORT_DYLIB_PATH=str((root / "ci-model" / os.environ["RUNTIME"]).resolve(strict=True)))
+          engine = (root / os.environ["ENGINE"]).resolve(strict=True)
+          model = (root / "ci-model/maia3-23m.onnx").resolve(strict=True)
+          subprocess.run([str(engine), "--version"], check=True, env=env)
+          subprocess.run([sys.executable, "scripts/test_uci.py", str(engine), str(model)], check=True, env=env, timeout=120)
+          PY

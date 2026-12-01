@@ -36,7 +36,7 @@ A successful parity check does not guarantee byte-identical output across PyTorc
 
 ## Runtime library
 
-Supply a trusted CPU ONNX Runtime shared library via the absolute path in `ORT_DYLIB_PATH`. The validation workflow uses version 1.32.0 from the Python wheel, with the library in its `capi` directory. Typical filenames:
+Supply a trusted CPU ONNX Runtime shared library via the absolute path in `ORT_DYLIB_PATH`. The original full validation and standalone packaging used version 1.32.0 from the Python wheel, with the library in its `capi` directory. The public smoke-test workflow uses the exact model and runtime from the published packages. Typical filenames:
 
 - macOS: `libonnxruntime.1.32.0.dylib`
 - Linux: `libonnxruntime.so.1.32.0`
