@@ -16,6 +16,8 @@ import zipfile
 
 import onnxruntime
 
+from rust_notices import copy_rust_notices
+
 MODEL_SHA = "b04078c1bc28e473cf9fa5c676b0701764b1af6f0f3b243109800dcb6b22c725"
 RUNTIME = "1.32.0"
 PLATFORMS = {
@@ -48,17 +50,8 @@ def copy_notices(stage):
                 names.add(name.lower())
     if not any("license" in name for name in names) or not any("notice" in name for name in names):
         raise RuntimeError("ONNX Runtime wheel must contain license and third-party notices")
-    vendor = Path("vendor")
-    if not vendor.is_dir():
-        raise RuntimeError("Run cargo vendor --locked vendor first")
-    for crate in sorted(vendor.iterdir()):
-        if not crate.is_dir():
-            continue
-        for source in crate.rglob("*"):
-            if source.is_file() and any(source.name.lower().startswith(word) for word in ("license", "copying", "notice", "copyright")):
-                target = licenses / "rust" / crate.name / source.relative_to(crate)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(source, target)
+    copy_rust_notices(Path("vendor"), licenses / "rust",
+                      Path("licenses-extra"), Path("Cargo.lock"))
     shutil.copy2("Cargo.lock", stage / "Cargo.lock")
 
 

@@ -29,3 +29,17 @@ jobs:
         run: cargo +stable test --locked --target ${{ matrix.target }}
       - name: Release build
         run: cargo +stable build --release --locked --target ${{ matrix.target }}
+  license-audit:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test license audit
+        run: python -m unittest discover -s scripts -p test_rust_notices.py
+      - name: Audit locked dependency licenses
+        run: |
+          cargo vendor --locked vendor
+          python scripts/rust_notices.py

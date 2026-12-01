@@ -17,7 +17,13 @@ to `ci-model/`. Use Python 3.12 on the build machine, download the matching
 CPU ONNX Runtime wheel into `runtime-wheel/`, install that wheel and
 `chess==1.11.2`, and run the locked Rust tests and release build.
 
-Run `cargo vendor --locked vendor`, then set `ENGINE` to the native release
+Run `cargo vendor --locked vendor` and `python scripts/rust_notices.py` to audit
+license coverage for every locked external Rust dependency. Missing texts
+must be resolved using version-specific, reviewed upstream files in
+`licenses-extra/`. The packaging script runs the same check automatically.
+The original v0.1.0 packages omitted the separate shakmaty GPLv3 text; see
+[the supplemental license](../licenses-extra/shakmaty/0.29.4/COPYING).
+Then set `ENGINE` to the native release
 executable and `PACKAGE_PLATFORM` to `macos-aarch64`, `windows-x86_64` or
 `linux-x86_64`. Run `python scripts/ci_validate_model.py` for the full
 reference and UCI checks, then `python scripts/package_release.py` to stage
